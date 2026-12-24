@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import json
 import sys
 from pathlib import Path
@@ -8,7 +9,9 @@ from uuid import uuid4
 import psycopg
 from openpyxl import Workbook
 
+from relationship_substrate import cli as rs_cli
 from relationship_substrate.cli import main
+from relationship_substrate.config import Settings as _Settings
 from relationship_substrate.db import run_migrations
 
 
@@ -22,7 +25,16 @@ def _workbook(path: Path, email: str = "Jane@Example.com") -> Path:
     return path
 
 
+def _settings_without_domain_skips(*args, **kwargs):
+    return dataclasses.replace(
+        _Settings(*args, **kwargs), skipped_sender_domains=()
+    )
+
 def _run_cli(monkeypatch, capsys, *args: str) -> dict:
+    # These tests exercise the ingest -> materialize -> export chain against
+    # fixture rows at example.com; the deploy-default skip list (which, since
+    # the OSS depersonalization, includes example.com) must not silently filter them.
+    monkeypatch.setattr(rs_cli, "Settings", _settings_without_domain_skips)
     monkeypatch.setattr(sys, "argv", ["relationship-substrate", *args])
     assert main() == 0
     return json.loads(capsys.readouterr().out)
@@ -230,7 +242,13 @@ def test_agent_cli_reviews_identity_candidate(database_url, monkeypatch, capsys)
         "--limit",
         "1000",
     )
-    candidate = next(row for row in listed["candidates"] if row["evidence"]["match_key"] == localpart)
+    candidate = next(
+        row
+        for row in listed["candidates"]
+        # same_email_localpart candidates carry match_key; other candidate
+        # types legitimately carry a different evidence shape.
+        if row["evidence"].get("match_key") == localpart
+    )
 
     shown = _run_cli(
         monkeypatch,
