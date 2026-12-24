@@ -87,7 +87,7 @@ def test_ingest_msgvault_sender_rows_filters_self_alias_variants(database_url):
             {"email": "user.name@gmail.com", "message_count": 930},
             {"email": "external@example.com", "message_count": 2600},
         ],
-        self_aliases={"user@gmail.com"},
+        self_aliases={"username@gmail.com"},
         skipped_domains=set(),
     )
 

@@ -134,7 +134,7 @@ def test_materialize_calendar_events_skips_self_alias_variants(database_url):
 
     stats = materialize_calendar_events(
         database_url,
-        self_aliases={"user@gmail.com"},
+        self_aliases={"username@gmail.com"},
         skipped_domains=set(),
     )
 
